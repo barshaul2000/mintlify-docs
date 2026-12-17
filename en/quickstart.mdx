@@ -47,6 +47,24 @@ curl -X POST https://smartsend-server.otherwise.co.il/integrations/make/messages
   for example `972501234567`.
 </Tip>
 
+### Send a voice recording
+
+Inside the same 24‑hour window, you can also send a voice recording. Pass a public
+`https` link with [send-audio](/api-reference/makecom-integration/send-a-voice-recording-from-a-url),
+or the file itself in base64 with
+[send-audio-base64](/api-reference/makecom-integration/send-a-voice-recording-as-base64).
+WhatsApp accepts MP3, M4A, AAC, AMR and OGG (Opus), up to 16 MB.
+
+```bash
+curl -X POST https://smartsend-server.otherwise.co.il/integrations/make/messages/send-audio \
+  -H "x-organization-id: YOUR_ORGANIZATION_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phoneNumber": "972501234567",
+    "audioUrl": "https://example.com/recordings/voice.mp3"
+  }'
+```
+
 ## 3. Send a template message
 
 To start a conversation (or message outside the 24‑hour window), send an approved

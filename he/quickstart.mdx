@@ -47,6 +47,24 @@ curl -X POST https://smartsend-server.otherwise.co.il/integrations/make/messages
   `972501234567`.
 </Tip>
 
+### שליחת הקלטה קולית
+
+באותו חלון של 24 שעות אפשר לשלוח גם הקלטה קולית: קישור `https` ציבורי עם
+[send-audio](/api-reference/makecom-integration/send-a-voice-recording-from-a-url),
+או הקובץ עצמו ב-base64 עם
+[send-audio-base64](/api-reference/makecom-integration/send-a-voice-recording-as-base64).
+וואטסאפ מקבל MP3, M4A, AAC, AMR ו-OGG (Opus), עד 16MB.
+
+```bash
+curl -X POST https://smartsend-server.otherwise.co.il/integrations/make/messages/send-audio \
+  -H "x-organization-id: YOUR_ORGANIZATION_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phoneNumber": "972501234567",
+    "audioUrl": "https://example.com/recordings/voice.mp3"
+  }'
+```
+
 ## 3. שליחת הודעת תבנית
 
 כדי להתחיל שיחה (או לשלוח מחוץ לחלון 24 השעות), שלחו תבנית וואטסאפ מאושרת לפי שם:

@@ -560,6 +560,508 @@
         }
       }
     },
+    "/integrations/make/messages/send-audio": {
+      "post": {
+        "operationId": "sendAudioFromUrl",
+        "summary": "Send a voice recording from a URL",
+        "tags": [
+          "Make.com Integration"
+        ],
+        "security": [
+          {
+            "organizationId": []
+          }
+        ],
+        "description": "Send a voice recording to a contact as a WhatsApp audio message. SmartSend downloads the file from `audioUrl`, stores it and sends it.\n\nLike `send-text`, this works only inside the WhatsApp 24-hour customer service window: the contact must have messaged you in the last 24 hours. When the window is closed, you get HTTP 400 with the same message as `send-text`. Send an approved template instead.\n\n**Audio rules**\n\n- Types WhatsApp accepts: MP3 (`audio/mpeg`), M4A (`audio/mp4`), AAC (`audio/aac`), AMR (`audio/amr`) and OGG with the Opus codec (`audio/ogg`). WAV, WebM and other types are refused.\n- Up to 16 MB.\n- OGG is converted to M4A before sending, as recordings made in the SmartSend chat are.\n- The recording is stored in SmartSend and plays in the contact's chat. `uploadedMediaUrl` in the response is its address.\n\n**URL rules**\n\n- `https` only, on the standard port (443), and publicly reachable. Internal and private addresses are refused.\n- Up to 3 redirects, each checked again. The download must finish within 20 seconds.\n- The type comes from the `Content-Type` header of the response. When it is generic (`application/octet-stream`), the file extension decides: `.mp3`, `.m4a`, `.aac`, `.amr`, `.ogg` or `.opus`.\n\nTo send the file itself instead of a link, use `POST /integrations/make/messages/send-audio-base64`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audioUrl"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "phoneNumber"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "phone"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "phoneNumber": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Contact phone number. Use the full international number, for example 972501234567.",
+                    "example": "972501234567"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Alternative to phoneNumber. If both are supplied, phone takes precedence."
+                  },
+                  "audioUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Public https URL of the recording.",
+                    "example": "https://example.com/recordings/voice.mp3"
+                  },
+                  "sentByUserId": {
+                    "type": "string",
+                    "description": "ID of the sending user, recorded on the message. Default: api."
+                  },
+                  "sentByUserName": {
+                    "type": "string",
+                    "description": "Name of the sending user, shown in the chat. Default: API."
+                  },
+                  "avoidBlacklist": {
+                    "type": "boolean",
+                    "description": "When true, a blacklisted number is skipped: HTTP 200 with skipped: true, and nothing is sent."
+                  }
+                }
+              },
+              "example": {
+                "phoneNumber": "972501234567",
+                "audioUrl": "https://example.com/recordings/voice.mp3"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recording was sent, or skipped for a blacklisted number when avoidBlacklist is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversation": {
+                          "type": "object",
+                          "description": "The contact's conversation record."
+                        },
+                        "message": {
+                          "type": "object",
+                          "description": "The sent message record: type is audio and mediaUrl is the stored recording."
+                        },
+                        "uploadedMediaUrl": {
+                          "type": "string",
+                          "description": "Address of the stored recording (the same as message.mediaUrl)."
+                        },
+                        "skipped": {
+                          "type": "boolean",
+                          "description": "Only when a blacklisted number was skipped."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "description": "Only when skipped: why."
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "sent": {
+                    "summary": "Sent",
+                    "value": {
+                      "success": true,
+                      "message": "Audio message sent successfully",
+                      "data": {
+                        "conversation": {
+                          "id": "conversation_123",
+                          "phoneNumber": "972501234567"
+                        },
+                        "message": {
+                          "id": "message_123",
+                          "type": "audio",
+                          "status": "sent",
+                          "mediaUrl": "https://cdn.example.com/media/voice.m4a"
+                        },
+                        "uploadedMediaUrl": "https://cdn.example.com/media/voice.m4a"
+                      }
+                    }
+                  },
+                  "skipped": {
+                    "summary": "Skipped (blacklisted, avoidBlacklist: true)",
+                    "value": {
+                      "success": true,
+                      "message": "Phone number 972501234567 is blacklisted",
+                      "data": {
+                        "success": false,
+                        "skipped": true,
+                        "reason": "Phone number 972501234567 is blacklisted"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The recording was not sent. `message` says why: a closed 24-hour window, a missing field, or audio WhatsApp does not accept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "windowClosed": {
+                    "summary": "The 24-hour window is closed",
+                    "value": {
+                      "success": false,
+                      "message": "Cannot send free-form message: Customer's last message was at 2026-12-16T11:00:00.000Z, which is outside the 24-hour window. Use a template message instead."
+                    }
+                  },
+                  "noConversation": {
+                    "summary": "The contact never messaged you",
+                    "value": {
+                      "success": false,
+                      "message": "Cannot send free-form message: No previous messages from this customer. Use a template message to initiate conversation."
+                    }
+                  },
+                  "unsupportedType": {
+                    "summary": "A type WhatsApp does not accept",
+                    "value": {
+                      "success": false,
+                      "message": "Unsupported audio type: audio/wav. WhatsApp accepts AAC, AMR, MP3, M4A (audio/mp4) or OGG (Opus) audio."
+                    }
+                  },
+                  "tooLarge": {
+                    "summary": "Larger than 16 MB",
+                    "value": {
+                      "success": false,
+                      "message": "Audio is larger than the 16 MB WhatsApp allows"
+                    }
+                  },
+                  "missingField": {
+                    "summary": "A required field is missing",
+                    "value": {
+                      "success": false,
+                      "message": "validation failed"
+                    }
+                  },
+                  "notHttps": {
+                    "summary": "audioUrl is not https",
+                    "value": {
+                      "success": false,
+                      "message": "audioUrl must be a public https URL"
+                    }
+                  },
+                  "blockedAddress": {
+                    "summary": "audioUrl points to an internal address",
+                    "value": {
+                      "success": false,
+                      "message": "audioUrl was refused: blocked internal address. Use a public https URL."
+                    }
+                  },
+                  "httpError": {
+                    "summary": "audioUrl answers with an error",
+                    "value": {
+                      "success": false,
+                      "message": "audioUrl answered HTTP 404"
+                    }
+                  },
+                  "timeout": {
+                    "summary": "audioUrl takes longer than 20 seconds",
+                    "value": {
+                      "success": false,
+                      "message": "audioUrl did not answer within 20 seconds"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/make/messages/send-audio-base64": {
+      "post": {
+        "operationId": "sendAudioBase64",
+        "summary": "Send a voice recording as base64",
+        "tags": [
+          "Make.com Integration"
+        ],
+        "security": [
+          {
+            "organizationId": []
+          }
+        ],
+        "description": "Send a voice recording to a contact as a WhatsApp audio message. The recording itself goes in the JSON body, base64-encoded, with its MIME type and file name.\n\nLike `send-text`, this works only inside the WhatsApp 24-hour customer service window: the contact must have messaged you in the last 24 hours. When the window is closed, you get HTTP 400 with the same message as `send-text`. Send an approved template instead.\n\n**Audio rules**\n\n- Types WhatsApp accepts: MP3 (`audio/mpeg`), M4A (`audio/mp4`), AAC (`audio/aac`), AMR (`audio/amr`) and OGG with the Opus codec (`audio/ogg`). WAV, WebM and other types are refused.\n- Up to 16 MB.\n- OGG is converted to M4A before sending, as recordings made in the SmartSend chat are.\n- The recording is stored in SmartSend and plays in the contact's chat. `uploadedMediaUrl` in the response is its address.\n\n**Body**\n\n- `audioBase64` may also be a data URL, for example `data:audio/mpeg;base64,...`.\n- The JSON body may be up to 60 MB, which leaves room for a 16 MB recording in base64.\n- A long base64 string can be too long for a command line. Write the body to a file and send it with `curl --data @body.json`.\n\nTo send a link instead of the file, use `POST /integrations/make/messages/send-audio`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audioBase64",
+                  "mimeType",
+                  "fileName"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "phoneNumber"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "phone"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "phoneNumber": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Contact phone number. Use the full international number, for example 972501234567.",
+                    "example": "972501234567"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Alternative to phoneNumber. If both are supplied, phone takes precedence."
+                  },
+                  "audioBase64": {
+                    "type": "string",
+                    "description": "The recording, base64-encoded. A data URL also works."
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "description": "The recording's type, for example audio/mpeg.",
+                    "example": "audio/mpeg"
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "description": "File name, for example voice.mp3.",
+                    "example": "voice.mp3"
+                  },
+                  "sentByUserId": {
+                    "type": "string",
+                    "description": "ID of the sending user, recorded on the message. Default: api."
+                  },
+                  "sentByUserName": {
+                    "type": "string",
+                    "description": "Name of the sending user, shown in the chat. Default: API."
+                  },
+                  "avoidBlacklist": {
+                    "type": "boolean",
+                    "description": "When true, a blacklisted number is skipped: HTTP 200 with skipped: true, and nothing is sent."
+                  }
+                }
+              },
+              "example": {
+                "phoneNumber": "972501234567",
+                "audioBase64": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA...",
+                "mimeType": "audio/mpeg",
+                "fileName": "voice.mp3"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recording was sent, or skipped for a blacklisted number when avoidBlacklist is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "conversation": {
+                          "type": "object",
+                          "description": "The contact's conversation record."
+                        },
+                        "message": {
+                          "type": "object",
+                          "description": "The sent message record: type is audio and mediaUrl is the stored recording."
+                        },
+                        "uploadedMediaUrl": {
+                          "type": "string",
+                          "description": "Address of the stored recording (the same as message.mediaUrl)."
+                        },
+                        "skipped": {
+                          "type": "boolean",
+                          "description": "Only when a blacklisted number was skipped."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "description": "Only when skipped: why."
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "sent": {
+                    "summary": "Sent",
+                    "value": {
+                      "success": true,
+                      "message": "Audio message sent successfully",
+                      "data": {
+                        "conversation": {
+                          "id": "conversation_123",
+                          "phoneNumber": "972501234567"
+                        },
+                        "message": {
+                          "id": "message_123",
+                          "type": "audio",
+                          "status": "sent",
+                          "mediaUrl": "https://cdn.example.com/media/voice.m4a"
+                        },
+                        "uploadedMediaUrl": "https://cdn.example.com/media/voice.m4a"
+                      }
+                    }
+                  },
+                  "skipped": {
+                    "summary": "Skipped (blacklisted, avoidBlacklist: true)",
+                    "value": {
+                      "success": true,
+                      "message": "Phone number 972501234567 is blacklisted",
+                      "data": {
+                        "success": false,
+                        "skipped": true,
+                        "reason": "Phone number 972501234567 is blacklisted"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The recording was not sent. `message` says why: a closed 24-hour window, a missing field, or audio WhatsApp does not accept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "windowClosed": {
+                    "summary": "The 24-hour window is closed",
+                    "value": {
+                      "success": false,
+                      "message": "Cannot send free-form message: Customer's last message was at 2026-12-16T11:00:00.000Z, which is outside the 24-hour window. Use a template message instead."
+                    }
+                  },
+                  "noConversation": {
+                    "summary": "The contact never messaged you",
+                    "value": {
+                      "success": false,
+                      "message": "Cannot send free-form message: No previous messages from this customer. Use a template message to initiate conversation."
+                    }
+                  },
+                  "unsupportedType": {
+                    "summary": "A type WhatsApp does not accept",
+                    "value": {
+                      "success": false,
+                      "message": "Unsupported audio type: audio/wav. WhatsApp accepts AAC, AMR, MP3, M4A (audio/mp4) or OGG (Opus) audio."
+                    }
+                  },
+                  "tooLarge": {
+                    "summary": "Larger than 16 MB",
+                    "value": {
+                      "success": false,
+                      "message": "Audio is larger than the 16 MB WhatsApp allows"
+                    }
+                  },
+                  "missingField": {
+                    "summary": "A required field is missing",
+                    "value": {
+                      "success": false,
+                      "message": "validation failed"
+                    }
+                  },
+                  "invalidBase64": {
+                    "summary": "audioBase64 is not base64",
+                    "value": {
+                      "success": false,
+                      "message": "audioBase64 is not valid base64"
+                    }
+                  },
+                  "empty": {
+                    "summary": "The recording is empty",
+                    "value": {
+                      "success": false,
+                      "message": "Audio is empty"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/integrations/make/messages/send-template": {
       "post": {
         "summary": "Send a template message by phone number",
